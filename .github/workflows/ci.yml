@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run tests and build
+        run: ./gradlew test build --no-daemon
+
+      - name: Verify no upstream mod classes bundled in JAR
+        run: |
+          JAR=$(ls build/libs/infiniterailways_thirdrail-*-neoforge.jar | head -n 1)
+          test -f "$JAR"
+          LEAKS=$(jar tf "$JAR" | grep -E '^(com/george_vi|com/simibubi|com/vodmordia|dev/infiniterailways)/' | wc -l)
+          echo "UPSTREAM_LEAKS=$LEAKS"
+          test "$LEAKS" -eq 0
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          JAR=$(ls build/libs/infiniterailways_thirdrail-*-neoforge.jar | head -n 1)
+          gh release create "$TAG" "$JAR" --title "Create: Infinite Railways - Third Rail Extension $TAG" --generate-notes

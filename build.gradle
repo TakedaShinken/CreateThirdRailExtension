@@ -1,0 +1,152 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = "${mod_version}-mc${minecraft_version}-neoforge"
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            if (System.getProperty('os.name').toLowerCase().contains('linux')
+                    && (System.getProperty('os.arch') == 'aarch64' || System.getProperty('os.arch') == 'arm64')) {
+                def nativesDir = layout.buildDirectory.dir('arm64-natives').get().asFile
+                if (nativesDir.isDirectory()) {
+                    systemProperty 'org.lwjgl.librarypath', nativesDir.absolutePath
+                }
+            }
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://maven.ithundxr.dev/snapshots' }
+    maven { url = 'https://mvn.devos.one/releases' }
+    maven { url = 'https://mvn.devos.one/snapshots' }
+    maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    flatDir {
+        dirs "${rootProject.projectDir}/libs"
+    }
+}
+
+dependencies {
+    // Create 6.0.10 & companions
+    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") {
+        transitive = false
+    }
+    localRuntime("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") {
+        transitive = false
+    }
+    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
+    localRuntime("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
+    localRuntime("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
+    compileOnly("com.tterrag.registrate:Registrate:${registrate_version}")
+    localRuntime("com.tterrag.registrate:Registrate:${registrate_version}")
+
+    // Required upstream mods (compileOnly + localRuntime only; never bundled into output JAR)
+    compileOnly("maven.modrinth:${infinite_railways_modrinth_id}:${infinite_railways_modrinth_version}")
+    localRuntime("maven.modrinth:${infinite_railways_modrinth_id}:${infinite_railways_modrinth_version}")
+
+    compileOnly("maven.modrinth:${railways_untold_modrinth_id}:${railways_untold_modrinth_version}")
+    localRuntime("maven.modrinth:${railways_untold_modrinth_id}:${railways_untold_modrinth_version}")
+
+    compileOnly("maven.modrinth:${electro_energetics_modrinth_id}:${electro_energetics_modrinth_version}")
+    localRuntime("maven.modrinth:${electro_energetics_modrinth_id}:${electro_energetics_modrinth_version}")
+
+    // Unit testing (JUnit 5)
+    testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version               : minecraft_version,
+            minecraft_version_range         : minecraft_version_range,
+            neo_version                     : neo_version,
+            neo_version_range               : neo_version_range,
+            loader_version_range            : loader_version_range,
+            mod_id                          : mod_id,
+            mod_name                        : mod_name,
+            mod_license                     : mod_license,
+            mod_version                     : mod_version,
+            mod_authors                     : mod_authors,
+            create_version_range            : create_version_range,
+            infinite_railways_version_range : infinite_railways_version_range,
+            railways_untold_version_range   : railways_untold_version_range,
+            electro_energetics_version_range: electro_energetics_version_range,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+tasks.named('jar', Jar) {
+    from(rootProject.file('LICENSE'))
+}

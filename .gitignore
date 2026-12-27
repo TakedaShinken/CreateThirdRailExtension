@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# NeoForge / Run directories
+run/
+runs/
+*.log
+
+# Local external mod JARs (never commit third-party mod JARs)
+libs/*.jar
+
+# Python / Virtualenv / Temporary
+.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
