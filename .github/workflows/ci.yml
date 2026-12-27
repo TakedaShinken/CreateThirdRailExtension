@@ -34,7 +34,7 @@ jobs:
         run: |
           JAR=$(ls build/libs/infiniterailways_thirdrail-*-neoforge.jar | head -n 1)
           test -f "$JAR"
-          LEAKS=$(jar tf "$JAR" | grep -E '^(com/george_vi|com/simibubi|com/vodmordia|dev/infiniterailways)/' | wc -l)
+          LEAKS=$(jar tf "$JAR" | grep -Ec '^(com/george_vi|com/simibubi|com/vodmordia|dev/infiniterailways)/' || true)
           echo "UPSTREAM_LEAKS=$LEAKS"
           test "$LEAKS" -eq 0
 
